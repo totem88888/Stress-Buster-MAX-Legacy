@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>스트레스 해소 팡팡!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <style>
+        /* 커스텀 애니메이션 설정 */
+        @keyframes shake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(-5px, 5px) rotate(-5deg) scale(0.95); }
+            50% { transform: translate(5px, -5px) rotate(5deg) scale(0.95); }
+            75% { transform: translate(-5px, -5px) rotate(-5deg) scale(0.95); }
+            100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+        }
+
+        .hit-animation {
+            animation: shake 0.2s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+            /* 타격 시 화면이 빨개지는 효과 추가 */
+            filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.8)) sepia(0.5) hue-rotate(-50deg) saturate(3);
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1) rotate(random(-10, 10)deg); }
+            100% { opacity: 0; transform: translateY(-80px) scale(1.5); }
+        }
+
+        .floating-text {
+            position: absolute;
+            color: #ef4444;
+            font-weight: 900;
+            font-size: 1.5rem;
+            pointer-events: none;
+            user-select: none;
+            animation: floatUp 0.8s ease-out forwards;
+            text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff;
+            z-index: 50;
+        }
+
+        /* 모바일에서 빠른 탭 시 확대되는 현상 방지 */
+        #hit-area {
+            touch-action: none; 
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen font-sans text-gray-800 p-4">
+
+    <!-- 메인 앱 컨테이너 -->
+    <div class="w-full max-w-md flex flex-col gap-4">
+        
+        <!-- 캡처될 영역 (이 부분만 이미지로 저장됨) -->
+        <div id="capture-area" class="bg-white rounded-3xl shadow-xl p-8 flex flex-col items-center relative overflow-hidden">
+            <h1 class="text-2xl font-black text-gray-800 mb-2">💥 스트레스 팡팡!</h1>
+            
+            <div class="bg-red-50 text-red-600 rounded-full px-6 py-2 font-bold text-xl mb-6 shadow-inner">
+                SCORE : <span id="score" class="text-3xl">0</span>
+            </div>
+
+            <!-- 타격 이미지 영역 -->
+            <div id="hit-area" class="relative w-48 h-48 sm:w-64 sm:h-64 cursor-pointer flex items-center justify-center select-none transition-transform active:scale-95">
+                <!-- 기본 이미지 (SVG) -->
+                <img id="target-image" class="w-full h-full object-cover rounded-full shadow-lg border-4 border-gray-200 pointer-events-none" 
+                     src="data:image/svg+xml;utf8,<svg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'><circle cx='50' cy='50' r='45' fill='%23ffedd5' stroke='%23fdba74' stroke-width='5'/><path d='M 30 35 L 45 40' stroke='%23451a03' stroke-width='4' stroke-linecap='round'/><path d='M 70 35 L 55 40' stroke='%23451a03' stroke-width='4' stroke-linecap='round'/><circle cx='35' cy='45' r='4' fill='%23451a03'/><circle cx='65' cy='45' r='4' fill='%23451a03'/><path d='M 40 65 Q 50 60 60 65' fill='none' stroke='%23451a03' stroke-width='4' stroke-linecap='round'/></svg>" 
+                     alt="타겟 이미지" draggable="false" />
+            </div>
+            
+            <p class="text-gray-400 text-sm mt-8 text-center font-medium">얼굴을 마구 클릭(터치)해서 혼내주세요!</p>
+        </div>
+
+        <!-- 컨트롤 패널 (캡처되지 않는 영역) -->
+        <div class="bg-white rounded-2xl shadow-md p-4 flex flex-col gap-3">
+            <div class="flex gap-2 w-full">
+                <!-- 이미지 업로드 버튼 (디자인 커스텀) -->
+                <label for="image-upload" class="flex-1 bg-indigo-50 text-indigo-600 font-bold py-3 px-4 rounded-xl text-center cursor-pointer hover:bg-indigo-100 transition-colors border border-indigo-200">
+                    📸 내 사진 넣기
+                </label>
+                <input id="image-upload" type="file" accept="image/*" class="hidden" />
+                
+                <button id="reset-btn" class="bg-gray-100 text-gray-600 font-bold py-3 px-4 rounded-xl hover:bg-gray-200 transition-colors">
+                    초기화
+                </button>
+            </div>
+            
+            <!-- 다운로드 버튼 -->
+            <button id="download-btn" class="w-full bg-blue-600 text-white font-bold py-4 rounded-xl shadow hover:bg-blue-700 active:bg-blue-800 transition-colors flex justify-center items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                현재 점수와 화면 저장하기
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // 요소 선택
+        const hitArea = document.getElementById('hit-area');
+        const targetImage = document.getElementById('target-image');
+        const scoreElement = document.getElementById('score');
+        const imageUpload = document.getElementById('image-upload');
+        const downloadBtn = document.getElementById('download-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const captureArea = document.getElementById('capture-area');
+
+        let score = 0;
+        let audioContext = null;
+
+        // 효과음 생성 함수 (웹 오디오 API 활용하여 만화적인 뾱/아야 소리 구현)
+        function playOuchSound() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            const osc = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            osc.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            // 소리 설정 (높은 음에서 빠르게 떨어지는 소리)
+            osc.type = 'triangle'; 
+            osc.frequency.setValueAtTime(800, audioContext.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.15);
+
+            // 볼륨 설정 (빠르게 사라짐)
+            gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.15);
+
+            osc.start();
+            osc.stop(audioContext.currentTime + 0.15);
+        }
+
+        // 플로팅 텍스트(아야!) 생성
+        function createFloatingText(x, y) {
+            const text = document.createElement('div');
+            const ouchWords = ['아야!', '악!', '으악!', '퍽!', '아파!'];
+            text.textContent = ouchWords[Math.floor(Math.random() * ouchWords.length)];
+            text.className = 'floating-text';
+            
+            // 클릭한 위치 부근에 텍스트 생성
+            const rect = captureArea.getBoundingClientRect();
+            // 랜덤 오프셋 적용
+            const offsetX = (Math.random() - 0.5) * 40; 
+            const offsetY = (Math.random() - 0.5) * 40;
+
+            text.style.left = `${x - rect.left + offsetX - 20}px`;
+            text.style.top = `${y - rect.top + offsetY - 20}px`;
+            
+            captureArea.appendChild(text);
+
+            // 애니메이션 종료 후 요소 제거
+            setTimeout(() => {
+                text.remove();
+            }, 800);
+        }
+
+        // 타격 이벤트 핸들러 (모바일/PC 반응속도 개선을 위해 pointerdown 사용)
+        hitArea.addEventListener('pointerdown', (e) => {
+            e.preventDefault(); // 더블 탭 확대 방지
+
+            // 1. 점수 증가
+            score++;
+            scoreElement.textContent = score;
+
+            // 2. 효과음 재생
+            playOuchSound();
+
+            // 3. 애니메이션 초기화 후 재적용 (연속 클릭 대응)
+            targetImage.classList.remove('hit-animation');
+            void targetImage.offsetWidth; // DOM Reflow 강제 실행
+            targetImage.classList.add('hit-animation');
+
+            // 4. 플로팅 텍스트 생성
+            createFloatingText(e.clientX, e.clientY);
+        });
+
+        // 애니메이션이 끝나면 클래스 제거
+        targetImage.addEventListener('animationend', () => {
+            targetImage.classList.remove('hit-animation');
+        });
+
+        // 이미지 업로드 기능
+        imageUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    targetImage.src = event.target.result;
+                    // 사용자가 올린 이미지가 직사각형일 경우를 대비해 둥글게 자르기 유지
+                    targetImage.classList.add('object-cover'); 
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 초기화 버튼
+        resetBtn.addEventListener('click', () => {
+            score = 0;
+            scoreElement.textContent = score;
+        });
+
+        // 화면 캡처 및 저장 기능 (html2canvas 사용)
+        downloadBtn.addEventListener('click', () => {
+            // 버튼 텍스트 변경
+            const originalText = downloadBtn.innerHTML;
+            downloadBtn.innerHTML = '저장 중... ⏳';
+            downloadBtn.disabled = true;
+
+            // html2canvas 실행
+            html2canvas(captureArea, {
+                backgroundColor: '#ffffff',
+                scale: 2 // 고화질 캡처
+            }).then(canvas => {
+                // 다운로드 링크 생성
+                const link = document.createElement('a');
+                link.download = `stress_pangpang_score_${score}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                // 버튼 원상복구
+                downloadBtn.innerHTML = originalText;
+                downloadBtn.disabled = false;
+            }).catch(err => {
+                alert('이미지 저장에 실패했습니다.');
+                downloadBtn.innerHTML = originalText;
+                downloadBtn.disabled = false;
+            });
+        });
+    </script>
+</body>
+</html>
